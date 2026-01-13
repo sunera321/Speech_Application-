@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parliament Speech Recognition</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            background: linear-gradient(135deg, #1e3c72 0%, #2a5298 100%);
+            min-height: 100vh;
+            padding: 10px;
+        }
+        
+        .container {
+            max-width: 1000px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.3);
+        }
+        
+        header {
+            text-align: center;
+            padding-bottom: 15px;
+            border-bottom: 2px solid #f0f0f0;
+            margin-bottom: 20px;
+        }
+        
+        h1 {
+            font-size: 24px;
+            color: #1e3c72;
+            margin-bottom: 5px;
+        }
+        
+        .subtitle {
+            font-size: 13px;
+            color: #666;
+        }
+        
+        .status {
+            background: #e8f4f8;
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+            font-weight: 600;
+            color: #1e3c72;
+            margin-bottom: 15px;
+        }
+        
+        .status.recording {
+            background: #fff3cd;
+            color: #856404;
+            animation: pulse 2s infinite;
+        }
+        
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.8; }
+        }
+        
+        .controls {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        button {
+            padding: 15px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .start-btn {
+            background: linear-gradient(135deg, #28a745, #20c997);
+            color: white;
+        }
+        
+        .stop-btn {
+            background: linear-gradient(135deg, #dc3545, #c82333);
+            color: white;
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+        
+        .metric {
+            background: #f8f9fa;
+            padding: 12px;
+            border-radius: 8px;
+            text-align: center;
+            border-top: 3px solid #1e3c72;
+        }
+        
+        .metric-label {
+            font-size: 10px;
+            color: #666;
+            text-transform: uppercase;
+            margin-bottom: 5px;
+        }
+        
+        .metric-value {
+            font-size: 20px;
+            font-weight: 700;
+            color: #333;
+        }
+        
+        .metric-value.high { color: #28a745; }
+        .metric-value.medium { color: #ffc107; }
+        .metric-value.low { color: #dc3545; }
+        
+        .transcript-section {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 10px;
+            min-height: 300px;
+            max-height: 500px;
+            overflow-y: auto;
+        }
+        
+        .transcript-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+        }
+        
+        .transcript-header h3 {
+            font-size: 16px;
+            color: #333;
+        }
+        
+        .clear-btn {
+            padding: 8px 16px;
+            background: white;
+            border: 2px solid #ddd;
+            border-radius: 6px;
+            font-size: 12px;
+            cursor: pointer;
+        }
+        
+        .transcript-item {
+            padding: 12px;
+            margin-bottom: 10px;
+            border-radius: 8px;
+            background: white;
+            border-left: 4px solid #1e3c72;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+            animation: slideIn 0.3s;
+        }
+        
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(-10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        
+        .transcript-item.interim {
+            opacity: 0.6;
+            border-left-color: #ccc;
+        }
+        
+        .transcript-item.high {
+            border-left-color: #28a745;
+            background: linear-gradient(135deg, #fff, #f0fff4);
+        }
+        
+        .transcript-item.medium {
+            border-left-color: #ffc107;
+            background: linear-gradient(135deg, #fff, #fffbf0);
+        }
+        
+        .transcript-item.low {
+            border-left-color: #dc3545;
+            background: linear-gradient(135deg, #fff, #fff5f5);
+        }
+        
+        .transcript-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 8px;
+            flex-wrap: wrap;
+            gap: 6px;
+        }
+        
+        .lang-badge {
+            padding: 4px 10px;
+            background: #1e3c72;
+            color: white;
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        
+        .conf-badge {
+            padding: 4px 10px;
+            border-radius: 5px;
+            font-size: 11px;
+            font-weight: 600;
+        }
+        
+        .conf-badge.high { background: #d4edda; color: #155724; }
+        .conf-badge.medium { background: #fff3cd; color: #856404; }
+        .conf-badge.low { background: #f8d7da; color: #721c24; }
+        
+        .transcript-text {
+            font-size: 15px;
+            line-height: 1.5;
+            color: #333;
+            word-wrap: break-word;
+        }
+        
+        .empty-state {
+            text-align: center;
+            color: #999;
+            padding: 40px 20px;
+        }
+        
+        @media (max-width: 768px) {
+            .container { padding: 15px; }
+            h1 { font-size: 20px; }
+            .metrics { grid-template-columns: repeat(2, 1fr); }
+            .transcript-section { max-height: 400px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🏛️ Parliament Speech Recognition</h1>
+            <p class="subtitle">Tri-Stream System | සිංහල • தமிழ் • English</p>
+        </header>
+        
+        <div class="status" id="status">Ready to start</div>
+        
+        <div class="controls">
+            <button class="start-btn" id="startBtn">▶️ Start</button>
+            <button class="stop-btn" id="stopBtn" disabled>⏹️ Stop</button>
+        </div>
+        
+        <div class="metrics">
+            <div class="metric">
+                <div class="metric-label">Confidence</div>
+                <div class="metric-value" id="confidence">--</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">Quality</div>
+                <div class="metric-value" id="quality">0%</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">Total</div>
+                <div class="metric-value" id="total">0</div>
+            </div>
+            <div class="metric">
+                <div class="metric-label">Mix</div>
+                <div class="metric-value" id="mix" style="font-size: 14px;">සි:0 த:0 E:0</div>
+            </div>
+        </div>
+        
+        <div class="transcript-section">
+            <div class="transcript-header">
+                <h3>📝 Live Transcript</h3>
+                <button class="clear-btn" onclick="clearTranscript()">Clear</button>
+            </div>
+            <div id="transcript">
+                <div class="empty-state">
+                    <div style="font-size: 40px; margin-bottom: 10px;">🎤</div>
+                    <p>Ready for recording</p>
+                    <p style="margin-top: 5px; font-size: 12px;">Only highest confidence shown</p>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null, audioCtx = null, processor = null, mic = null;
+        const stats = { total: 0, high: 0, si: 0, ta: 0, en: 0 };
+        
+        function updateStatus(text, recording = false) {
+            const status = document.getElementById('status');
+            status.textContent = text;
+            status.className = recording ? 'status recording' : 'status';
+        }
+        
+        function getQuality(conf) {
+            return conf >= 0.7 ? 'high' : conf >= 0.5 ? 'medium' : 'low';
+        }
+        
+        function updateMetrics(data) {
+            if (data.is_final) {
+                stats.total++;
+                if (data.fused_confidence >= 0.7) stats.high++;
+                
+                const scr = data.detected_script;
+                if (scr === 'sinhala') stats.si++;
+                else if (scr === 'tamil') stats.ta++;
+                else if (scr === 'latin') stats.en++;
+            }
+            
+            const conf = Math.round(data.fused_confidence * 100);
+            const qual = getQuality(data.fused_confidence);
+            
+            document.getElementById('confidence').textContent = conf + '%';
+            document.getElementById('confidence').className = 'metric-value ' + qual;
+            
+            const qualPct = stats.total > 0 ? Math.round((stats.high / stats.total) * 100) : 0;
+            document.getElementById('quality').textContent = qualPct + '%';
+            document.getElementById('quality').className = 'metric-value ' + getQuality(qualPct / 100);
+            
+            document.getElementById('total').textContent = stats.total;
+            document.getElementById('mix').textContent = `සි:${stats.si} த:${stats.ta} E:${stats.en}`;
+        }
+        
+        function addTranscript(data) {
+            const transcript = document.getElementById('transcript');
+            const empty = transcript.querySelector('.empty-state');
+            if (empty) empty.remove();
+            
+            const qual = getQuality(data.fused_confidence);
+            const item = document.createElement('div');
+            item.className = `transcript-item ${data.is_final ? qual : 'interim'}`;
+            
+            const langNames = { 'si-LK': 'සිංහල', 'ta-IN': 'தமிழ்', 'en-US': 'English' };
+            
+            item.innerHTML = `
+                <div class="transcript-meta">
+                    <span class="lang-badge">${data.language_name || langNames[data.language]}</span>
+                    ${data.is_final ? `<span class="conf-badge ${qual}">${Math.round(data.fused_confidence * 100)}%</span>` : ''}
+                </div>
+                <div class="transcript-text">${data.transcript}</div>
+            `;
+            
+            if (data.is_final) {
+                transcript.appendChild(item);
+            } else {
+                const lastInterim = transcript.querySelector('.transcript-item.interim');
+                if (lastInterim) lastInterim.replaceWith(item);
+                else transcript.appendChild(item);
+            }
+            
+            transcript.parentElement.scrollTop = transcript.parentElement.scrollHeight;
+            updateMetrics(data);
+        }
+        
+        function clearTranscript() {
+            document.getElementById('transcript').innerHTML = `
+                <div class="empty-state">
+                    <div style="font-size: 40px; margin-bottom: 10px;">🎤</div>
+                    <p>Ready for recording</p>
+                    <p style="margin-top: 5px; font-size: 12px;">Only highest confidence shown</p>
+                </div>
+            `;
+            Object.keys(stats).forEach(k => stats[k] = 0);
+            document.getElementById('confidence').textContent = '--';
+            document.getElementById('quality').textContent = '0%';
+            document.getElementById('total').textContent = '0';
+            document.getElementById('mix').textContent = 'සි:0 த:0 E:0';
+        }
+        
+        function floatTo16BitPCM(float32) {
+            const int16 = new Int16Array(float32.length);
+            for (let i = 0; i < float32.length; i++) {
+                const s = Math.max(-1, Math.min(1, float32[i]));
+                int16[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+            }
+            return int16;
+        }
+        
+        function resampleAudio(audioBuffer, targetSampleRate) {
+            const sourceSampleRate = audioCtx.sampleRate;
+            if (sourceSampleRate === targetSampleRate) return audioBuffer;
+            
+            const ratio = sourceSampleRate / targetSampleRate;
+            const newLength = Math.round(audioBuffer.length / ratio);
+            const result = new Float32Array(newLength);
+            
+            for (let i = 0; i < newLength; i++) {
+                const srcIndex = i * ratio;
+                const index = Math.floor(srcIndex);
+                const fraction = srcIndex - index;
+                
+                if (index + 1 < audioBuffer.length) {
+                    result[i] = audioBuffer[index] * (1 - fraction) + 
+                               audioBuffer[index + 1] * fraction;
+                } else {
+                    result[i] = audioBuffer[index];
+                }
+            }
+            
+            return result;
+        }
+        
+        document.getElementById('startBtn').addEventListener('click', async () => {
+            try {
+                updateStatus('Requesting microphone...');
+                
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        channelCount: 1,
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                });
+                
+                updateStatus('Connecting...');
+                
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const wsUrl = `${protocol}//${window.location.host}/api/ws/transcribe`;
+                
+                ws = new WebSocket(wsUrl);
+                
+                ws.onopen = () => {
+                    updateStatus('🎙️ Recording - Tri-stream active', true);
+                    
+                    document.getElementById('startBtn').disabled = true;
+                    document.getElementById('stopBtn').disabled = false;
+                    
+                    const source = audioCtx.createMediaStreamSource(stream);
+                    processor = audioCtx.createScriptProcessor(4096, 1, 1);
+                    
+                    processor.onaudioprocess = (e) => {
+                        if (ws.readyState !== WebSocket.OPEN) return;
+                        
+                        const inputData = e.inputBuffer.getChannelData(0);
+                        const resampled = resampleAudio(inputData, 16000);
+                        const int16Data = floatTo16BitPCM(resampled);
+                        
+                        ws.send(int16Data.buffer);
+                    };
+                    
+                    source.connect(processor);
+                    processor.connect(audioCtx.destination);
+                    mic = stream;
+                };
+                
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    if (data.transcript) addTranscript(data);
+                    else if (data.error) updateStatus('Error: ' + data.error);
+                };
+                
+                ws.onerror = () => updateStatus('Connection error');
+                ws.onclose = () => {
+                    updateStatus('Connection closed');
+                    document.getElementById('startBtn').disabled = false;
+                    document.getElementById('stopBtn').disabled = true;
+                };
+                
+            } catch (error) {
+                updateStatus('Error: ' + error.message);
+            }
+        });
+        
+        document.getElementById('stopBtn').addEventListener('click', () => {
+            if (processor) {
+                processor.disconnect();
+                processor = null;
+            }
+            
+            if (mic) {
+                mic.getTracks().forEach(track => track.stop());
+                mic = null;
+            }
+            
+            if (audioCtx) {
+                audioCtx.close();
+                audioCtx = null;
+            }
+            
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'stop' }));
+                ws.close();
+            }
+            
+            updateStatus('Recording stopped');
+            document.getElementById('startBtn').disabled = false;
+            document.getElementById('stopBtn').disabled = true;
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,496 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Speech Test - Multi-Language</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+        
+        .container {
+            background: white;
+            border-radius: 20px;
+            padding: 40px;
+            max-width: 800px;
+            width: 100%;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+        }
+        
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+        
+        .subtitle {
+            text-align: center;
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+        
+        .status {
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-weight: 500;
+        }
+        
+        .status.idle { background: #e8f4f8; color: #0066cc; }
+        .status.recording { background: #fff3cd; color: #856404; }
+        .status.error { background: #f8d7da; color: #721c24; }
+        .status.success { background: #d4edda; color: #155724; }
+        
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+        
+        button {
+            flex: 1;
+            padding: 15px 30px;
+            font-size: 16px;
+            font-weight: 600;
+            border: none;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+        
+        .start-btn {
+            background: #28a745;
+            color: white;
+        }
+        
+        .start-btn:hover:not(:disabled) {
+            background: #218838;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(40, 167, 69, 0.4);
+        }
+        
+        .stop-btn {
+            background: #dc3545;
+            color: white;
+        }
+        
+        .stop-btn:hover:not(:disabled) {
+            background: #c82333;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(220, 53, 69, 0.4);
+        }
+        
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .debug-info {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 13px;
+        }
+        
+        .debug-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 5px 0;
+            border-bottom: 1px solid #dee2e6;
+        }
+        
+        .debug-item:last-child {
+            border-bottom: none;
+        }
+        
+        .audio-level {
+            height: 30px;
+            background: #e9ecef;
+            border-radius: 5px;
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+        
+        .audio-level-bar {
+            height: 100%;
+            background: linear-gradient(90deg, #28a745 0%, #ffc107 50%, #dc3545 100%);
+            width: 0%;
+            transition: width 0.1s;
+        }
+        
+        .transcript {
+            background: #f8f9fa;
+            padding: 20px;
+            border-radius: 10px;
+            min-height: 200px;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        
+        .transcript-item {
+            padding: 10px;
+            margin-bottom: 10px;
+            border-radius: 5px;
+            background: white;
+            border-left: 4px solid #667eea;
+        }
+        
+        .transcript-item.interim {
+            opacity: 0.6;
+            border-left-color: #ccc;
+        }
+        
+        .language-badge {
+            display: inline-block;
+            padding: 2px 8px;
+            background: #667eea;
+            color: white;
+            border-radius: 3px;
+            font-size: 12px;
+            margin-right: 10px;
+        }
+        
+        .confidence {
+            color: #666;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Multi-Language Speech Recognition</h1>
+        <div class="subtitle">Supports: Sinhala (සිංහල) • Tamil (தமிழ்) • English</div>
+        
+        <div class="status idle" id="status">Ready to start</div>
+        
+        <div class="controls">
+            <button class="start-btn" id="startBtn">Start Recording</button>
+            <button class="stop-btn" id="stopBtn" disabled>Stop Recording</button>
+        </div>
+        
+        <div class="audio-level">
+            <div class="audio-level-bar" id="audioLevel"></div>
+        </div>
+        
+        <div class="debug-info" id="debugInfo">
+            <div class="debug-item">
+                <span>Connection:</span>
+                <span id="connStatus">Not connected</span>
+            </div>
+            <div class="debug-item">
+                <span>Audio Chunks:</span>
+                <span id="chunkCount">0</span>
+            </div>
+            <div class="debug-item">
+                <span>Data Sent:</span>
+                <span id="dataSize">0 KB</span>
+            </div>
+            <div class="debug-item">
+                <span>Audio Level:</span>
+                <span id="audioLevelText">0</span>
+            </div>
+            <div class="debug-item">
+                <span>Microphone:</span>
+                <span id="micStatus">Not started</span>
+            </div>
+        </div>
+        
+        <h3>Transcript:</h3>
+        <div class="transcript" id="transcript">
+            <p style="color: #999;">Transcription will appear here...</p>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let audioContext = null;
+        let mediaStream = null;
+        let processor = null;
+        let chunkCount = 0;
+        let totalBytes = 0;
+        let analyser = null;
+        
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const status = document.getElementById('status');
+        const transcript = document.getElementById('transcript');
+        const connStatus = document.getElementById('connStatus');
+        const chunkCountEl = document.getElementById('chunkCount');
+        const dataSizeEl = document.getElementById('dataSize');
+        const audioLevelText = document.getElementById('audioLevelText');
+        const micStatus = document.getElementById('micStatus');
+        const audioLevel = document.getElementById('audioLevel');
+        
+        function updateStatus(text, type) {
+            status.textContent = text;
+            status.className = `status ${type}`;
+        }
+        
+        function addTranscript(text, isFinal, language, confidence) {
+            const item = document.createElement('div');
+            item.className = `transcript-item ${isFinal ? 'final' : 'interim'}`;
+            
+            let confText = '';
+            if (isFinal && confidence > 0) {
+                confText = `<span class="confidence">(${(confidence * 100).toFixed(0)}%)</span>`;
+            }
+            
+            item.innerHTML = `<span class="language-badge">${language}</span>${text}${confText}`;
+            
+            if (isFinal) {
+                transcript.appendChild(item);
+            } else {
+                // Replace last interim result
+                const lastInterim = transcript.querySelector('.transcript-item.interim');
+                if (lastInterim) {
+                    lastInterim.replaceWith(item);
+                } else {
+                    transcript.appendChild(item);
+                }
+            }
+            
+            transcript.scrollTop = transcript.scrollHeight;
+        }
+        
+        function updateDebugInfo() {
+            chunkCountEl.textContent = chunkCount;
+            dataSizeEl.textContent = (totalBytes / 1024).toFixed(2) + ' KB';
+        }
+        
+        // Convert Float32Array to Int16Array (PCM)
+        function float32ToInt16(buffer) {
+            const l = buffer.length;
+            const int16Array = new Int16Array(l);
+            for (let i = 0; i < l; i++) {
+                const s = Math.max(-1, Math.min(1, buffer[i]));
+                int16Array[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+            }
+            return int16Array;
+        }
+        
+        // Resample audio from source rate to 16000 Hz
+        function resampleAudio(audioBuffer, targetSampleRate) {
+            const sourceSampleRate = audioContext.sampleRate;
+            if (sourceSampleRate === targetSampleRate) {
+                return audioBuffer;
+            }
+            
+            const ratio = sourceSampleRate / targetSampleRate;
+            const newLength = Math.round(audioBuffer.length / ratio);
+            const result = new Float32Array(newLength);
+            
+            for (let i = 0; i < newLength; i++) {
+                const srcIndex = i * ratio;
+                const index = Math.floor(srcIndex);
+                const fraction = srcIndex - index;
+                
+                if (index + 1 < audioBuffer.length) {
+                    result[i] = audioBuffer[index] * (1 - fraction) + 
+                               audioBuffer[index + 1] * fraction;
+                } else {
+                    result[i] = audioBuffer[index];
+                }
+            }
+            
+            return result;
+        }
+        
+        // Audio level monitoring
+        function startAudioLevelMonitoring() {
+            const dataArray = new Uint8Array(analyser.frequencyBinCount);
+            
+            function updateLevel() {
+                if (!analyser || !ws || ws.readyState !== WebSocket.OPEN) return;
+                
+                analyser.getByteFrequencyData(dataArray);
+                const average = dataArray.reduce((a, b) => a + b) / dataArray.length;
+                const percentage = (average / 255) * 100;
+                
+                audioLevel.style.width = percentage + '%';
+                audioLevelText.textContent = Math.round(average);
+                
+                requestAnimationFrame(updateLevel);
+            }
+            
+            updateLevel();
+        }
+        
+        startBtn.addEventListener('click', async () => {
+            try {
+                updateStatus('Requesting microphone access...', 'idle');
+                
+                // Request microphone
+                mediaStream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        channelCount: 1,
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                        autoGainControl: true
+                    }
+                });
+                
+                micStatus.textContent = '✓ Active';
+                micStatus.style.color = '#28a745';
+                
+                // Create audio context
+                audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                const source = audioContext.createMediaStreamSource(mediaStream);
+                
+                // Create analyser for audio level
+                analyser = audioContext.createAnalyser();
+                analyser.fftSize = 256;
+                source.connect(analyser);
+                
+                // Create script processor for audio data
+                const bufferSize = 4096;
+                processor = audioContext.createScriptProcessor(bufferSize, 1, 1);
+                
+                updateStatus('Connecting to server...', 'idle');
+                
+                // Connect to WebSocket
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const wsUrl = `${protocol}//${window.location.host}/api/ws/transcribe`;
+                
+                ws = new WebSocket(wsUrl);
+                
+                ws.onopen = () => {
+                    connStatus.textContent = '✓ Connected';
+                    connStatus.style.color = '#28a745';
+                    updateStatus('Recording... Speak now!', 'recording');
+                    
+                    startBtn.disabled = true;
+                    stopBtn.disabled = false;
+                    
+                    // Clear previous transcript
+                    transcript.innerHTML = '';
+                    chunkCount = 0;
+                    totalBytes = 0;
+                    updateDebugInfo();
+                    
+                    // Start audio level monitoring
+                    startAudioLevelMonitoring();
+                    
+                    // Process audio
+                    processor.onaudioprocess = (e) => {
+                        if (ws.readyState !== WebSocket.OPEN) return;
+                        
+                        const inputData = e.inputBuffer.getChannelData(0);
+                        
+                        // Resample to 16000 Hz
+                        const resampled = resampleAudio(inputData, 16000);
+                        
+                        // Convert to Int16
+                        const int16Data = float32ToInt16(resampled);
+                        
+                        // Send to server
+                        ws.send(int16Data.buffer);
+                        
+                        chunkCount++;
+                        totalBytes += int16Data.buffer.byteLength;
+                        
+                        if (chunkCount % 10 === 0) {
+                            updateDebugInfo();
+                        }
+                    };
+                    
+                    source.connect(processor);
+                    processor.connect(audioContext.destination);
+                };
+                
+                ws.onmessage = (event) => {
+                    const data = JSON.parse(event.data);
+                    
+                    if (data.transcript) {
+                        addTranscript(
+                            data.transcript, 
+                            data.is_final, 
+                            data.language_name || data.language,
+                            data.confidence || 0
+                        );
+                    } else if (data.error) {
+                        updateStatus(`Error: ${data.error}`, 'error');
+                        console.error('Server error:', data);
+                    } else if (data.warning) {
+                        updateStatus(data.warning, 'error');
+                    } else if (data.type === 'session_summary') {
+                        console.log('Session summary:', data);
+                        updateStatus('Session completed', 'success');
+                    }
+                };
+                
+                ws.onerror = (error) => {
+                    connStatus.textContent = '✗ Error';
+                    connStatus.style.color = '#dc3545';
+                    updateStatus('WebSocket error', 'error');
+                    console.error('WebSocket error:', error);
+                };
+                
+                ws.onclose = () => {
+                    connStatus.textContent = 'Disconnected';
+                    connStatus.style.color = '#ffc107';
+                    if (status.className.includes('recording')) {
+                        updateStatus('Connection closed', 'idle');
+                    }
+                    startBtn.disabled = false;
+                    stopBtn.disabled = true;
+                };
+                
+            } catch (error) {
+                updateStatus(`Error: ${error.message}`, 'error');
+                micStatus.textContent = '✗ ' + error.message;
+                micStatus.style.color = '#dc3545';
+                console.error('Error starting recording:', error);
+            }
+        });
+        
+        stopBtn.addEventListener('click', () => {
+            if (processor) {
+                processor.disconnect();
+                processor = null;
+            }
+            
+            if (mediaStream) {
+                mediaStream.getTracks().forEach(track => track.stop());
+                mediaStream = null;
+            }
+            
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+            
+            analyser = null;
+            
+            if (ws && ws.readyState === WebSocket.OPEN) {
+                ws.send(JSON.stringify({ type: 'stop' }));
+                ws.close();
+            }
+            
+            micStatus.textContent = 'Stopped';
+            micStatus.style.color = '#999';
+            audioLevel.style.width = '0%';
+            audioLevelText.textContent = '0';
+            updateStatus('Recording stopped', 'success');
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+        });
+    </script>
+</body>
+</html>

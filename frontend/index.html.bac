@@ -1,0 +1,780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Multi-Language Speech-to-Text</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 20px;
+        }
+
+        .container {
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            max-width: 900px;
+            width: 100%;
+            padding: 40px;
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 2em;
+        }
+
+        .subtitle {
+            color: #666;
+            margin-bottom: 30px;
+            font-size: 0.9em;
+        }
+
+        .status-bar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            gap: 10px;
+        }
+
+        .status-indicator {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .status-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+            background: #dc3545;
+        }
+
+        .status-dot.connected {
+            background: #28a745;
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .language-badge {
+            padding: 8px 16px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 20px;
+            font-size: 0.9em;
+            font-weight: 600;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .language-badge.detecting {
+            animation: pulse-badge 1.5s infinite;
+        }
+
+        @keyframes pulse-badge {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.05); }
+        }
+
+        .language-stats {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+            padding: 15px;
+            background: #f8f9fa;
+            border-radius: 10px;
+        }
+
+        .stat-item {
+            flex: 1;
+            text-align: center;
+            padding: 10px;
+            background: white;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+        }
+
+        .stat-item.tamil {
+            border-left-color: #ff6b6b;
+        }
+
+        .stat-item.sinhala {
+            border-left-color: #4ecdc4;
+        }
+
+        .stat-label {
+            font-size: 0.8em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 30px;
+        }
+
+        button {
+            flex: 1;
+            padding: 15px 30px;
+            border: none;
+            border-radius: 10px;
+            font-size: 1em;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        button:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .btn-start {
+            background: #28a745;
+            color: white;
+        }
+
+        .btn-start:hover:not(:disabled) {
+            background: #218838;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(40, 167, 69, 0.3);
+        }
+
+        .btn-stop {
+            background: #dc3545;
+            color: white;
+        }
+
+        .btn-stop:hover:not(:disabled) {
+            background: #c82333;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(220, 53, 69, 0.3);
+        }
+
+        .btn-clear {
+            background: #6c757d;
+            color: white;
+        }
+
+        .btn-clear:hover:not(:disabled) {
+            background: #5a6268;
+        }
+
+        .recording-indicator {
+            display: none;
+            align-items: center;
+            gap: 10px;
+            padding: 15px;
+            background: #fff3cd;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border-left: 4px solid #ffc107;
+        }
+
+        .recording-indicator.active {
+            display: flex;
+        }
+
+        .recording-pulse {
+            width: 12px;
+            height: 12px;
+            background: #dc3545;
+            border-radius: 50%;
+            animation: recording-pulse 1.5s infinite;
+        }
+
+        @keyframes recording-pulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.3); opacity: 0.7; }
+        }
+
+        .transcription-container {
+            background: #f8f9fa;
+            border-radius: 10px;
+            padding: 20px;
+            min-height: 300px;
+            max-height: 500px;
+            overflow-y: auto;
+            margin-bottom: 20px;
+        }
+
+        .transcript-item {
+            margin-bottom: 15px;
+            padding: 15px;
+            background: white;
+            border-radius: 8px;
+            border-left: 4px solid #667eea;
+            animation: slideIn 0.3s ease;
+        }
+
+        @keyframes slideIn {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .transcript-item.interim {
+            opacity: 0.7;
+            border-left-color: #adb5bd;
+        }
+
+        .transcript-item[data-language="ta-IN"] {
+            border-left-color: #ff6b6b;
+            background: #fff5f5;
+        }
+
+        .transcript-item[data-language="si-LK"] {
+            border-left-color: #4ecdc4;
+            background: #f0fffe;
+        }
+
+        .transcript-item[data-language="en-US"] {
+            border-left-color: #667eea;
+            background: #f8f9ff;
+        }
+
+        .transcript-text {
+            color: #333;
+            line-height: 1.6;
+            margin-bottom: 8px;
+            font-size: 1.1em;
+        }
+
+        .transcript-meta {
+            display: flex;
+            gap: 15px;
+            font-size: 0.8em;
+            color: #6c757d;
+            flex-wrap: wrap;
+        }
+
+        .confidence {
+            display: flex;
+            align-items: center;
+            gap: 5px;
+        }
+
+        .confidence-bar {
+            width: 50px;
+            height: 4px;
+            background: #e9ecef;
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .confidence-fill {
+            height: 100%;
+            background: #28a745;
+            transition: width 0.3s ease;
+        }
+
+        .error-message {
+            display: none;
+            padding: 15px;
+            background: #f8d7da;
+            border: 1px solid #f5c6cb;
+            border-radius: 10px;
+            color: #721c24;
+            margin-bottom: 20px;
+        }
+
+        .error-message.show {
+            display: block;
+            animation: slideIn 0.3s ease;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #adb5bd;
+            padding: 60px 20px;
+        }
+
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .info-banner {
+            background: linear-gradient(135deg, #667eea20 0%, #764ba220 100%);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            border-left: 4px solid #667eea;
+        }
+
+        .info-banner h3 {
+            font-size: 1em;
+            margin-bottom: 5px;
+            color: #333;
+        }
+
+        .info-banner p {
+            font-size: 0.9em;
+            color: #666;
+        }
+
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px;
+            }
+
+            h1 {
+                font-size: 1.5em;
+            }
+
+            .controls {
+                flex-direction: column;
+            }
+
+            .status-bar {
+                flex-wrap: wrap;
+            }
+
+            .language-stats {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎤 Multi-Language Speech-to-Text</h1>
+        <p class="subtitle">Automatic detection: English • Tamil (தமிழ்) • Sinhala (සිංහල)</p>
+
+        <div class="info-banner">
+            <h3>🌐 Automatic Language Detection</h3>
+            <p>Just speak naturally - the system will automatically detect and transcribe in English, Tamil, or Sinhala!</p>
+        </div>
+
+        <div class="status-bar">
+            <div class="status-indicator">
+                <div class="status-dot" id="statusDot"></div>
+                <span id="statusText">Ready</span>
+            </div>
+            <div class="language-badge" id="languageBadge">
+                <span>🌐</span>
+                <span>Auto-Detect Mode</span>
+            </div>
+        </div>
+
+        <div class="language-stats" id="languageStats" style="display: none;">
+            <div class="stat-item">
+                <div class="stat-label">🇺🇸 English</div>
+                <div class="stat-value" id="statEnglish">0</div>
+            </div>
+            <div class="stat-item tamil">
+                <div class="stat-label">🇮🇳 Tamil</div>
+                <div class="stat-value" id="statTamil">0</div>
+            </div>
+            <div class="stat-item sinhala">
+                <div class="stat-label">🇱🇰 Sinhala</div>
+                <div class="stat-value" id="statSinhala">0</div>
+            </div>
+        </div>
+
+        <div class="error-message" id="errorMessage"></div>
+
+        <div class="recording-indicator" id="recordingIndicator">
+            <div class="recording-pulse"></div>
+            <span>🎙️ Listening and detecting language...</span>
+        </div>
+
+        <div class="controls">
+            <button class="btn-start" id="startBtn">
+                <span>▶</span> Start Recording
+            </button>
+            <button class="btn-stop" id="stopBtn" disabled>
+                <span>⏹</span> Stop
+            </button>
+            <button class="btn-clear" id="clearBtn">
+                <span>🗑</span> Clear
+            </button>
+        </div>
+
+        <div class="transcription-container" id="transcriptionContainer">
+            <div class="empty-state">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                </svg>
+                <p>Click "Start Recording" and speak in any language<br><small>English • Tamil • Sinhala</small></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Configuration
+        
+	const WS_URL = `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/api/ws/transcribe`;
+        // State management
+        let websocket = null;
+        let mediaRecorder = null;
+        let audioContext = null;
+        let isRecording = false;
+        let finalTranscripts = [];
+        let languageStats = { 'en-US': 0, 'ta-IN': 0, 'si-LK': 0 };
+
+        // DOM elements
+        const startBtn = document.getElementById('startBtn');
+        const stopBtn = document.getElementById('stopBtn');
+        const clearBtn = document.getElementById('clearBtn');
+        const statusDot = document.getElementById('statusDot');
+        const statusText = document.getElementById('statusText');
+        const languageBadge = document.getElementById('languageBadge');
+        const recordingIndicator = document.getElementById('recordingIndicator');
+        const transcriptionContainer = document.getElementById('transcriptionContainer');
+        const errorMessage = document.getElementById('errorMessage');
+        const languageStatsDiv = document.getElementById('languageStats');
+        const statEnglish = document.getElementById('statEnglish');
+        const statTamil = document.getElementById('statTamil');
+        const statSinhala = document.getElementById('statSinhala');
+
+        // Language display names
+        const languageNames = {
+            'en-US': 'English 🇺🇸',
+            'ta-IN': 'Tamil (தமிழ்) 🇮🇳',
+            'si-LK': 'Sinhala (සිංහල) 🇱🇰',
+            'unknown': 'Detecting... 🌐'
+        };
+
+        // Initialize WebSocket connection
+        function connectWebSocket() {
+            return new Promise((resolve, reject) => {
+                try {
+                    console.log('Connecting to WebSocket...');
+                    websocket = new WebSocket(WS_URL);
+
+                    websocket.onopen = () => {
+                        console.log('✅ WebSocket connected - Auto-detect mode active');
+                        updateStatus('connected', 'Connected - Auto-detect ready');
+                        hideError();
+                        resolve();
+                    };
+
+                    websocket.onmessage = (event) => {
+                        const data = JSON.parse(event.data);
+
+                        if (data.error) {
+                            console.error('❌ Transcription error:', data);
+                            showError(`Error: ${data.error}`);
+                            return;
+                        }
+
+                        if (data.transcript) {
+                            handleTranscript(data);
+                        }
+                    };
+
+                    websocket.onerror = (error) => {
+                        console.error('❌ WebSocket error:', error);
+                        showError('Connection error. Please check server.');
+                        updateStatus('disconnected', 'Connection Error');
+                        reject(error);
+                    };
+
+                    websocket.onclose = () => {
+                        console.log('WebSocket closed');
+                        updateStatus('disconnected', 'Disconnected');
+                        if (isRecording) {
+                            stopRecording();
+                        }
+                    };
+                } catch (error) {
+                    console.error('Failed to connect:', error);
+                    showError('Failed to connect to server');
+                    reject(error);
+                }
+            });
+        }
+
+        // Handle incoming transcripts
+        function handleTranscript(data) {
+            const { transcript, is_final, confidence, language, detection_method } = data;
+
+            console.log(`📝 [${language}] [${detection_method}] ${transcript.substring(0, 30)}... (final=${is_final})`);
+
+            // Update language badge with detection
+            if (language && language !== 'unknown') {
+                languageBadge.innerHTML = `
+                    <span>${language === 'en-US' ? '🇺🇸' : language === 'ta-IN' ? '🇮🇳' : '🇱🇰'}</span>
+                    <span>Detected: ${languageNames[language]}</span>
+                `;
+                languageBadge.classList.add('detecting');
+                setTimeout(() => languageBadge.classList.remove('detecting'), 500);
+            }
+
+            // Update statistics for final results
+            if (is_final) {
+                languageStats[language] = (languageStats[language] || 0) + 1;
+                updateLanguageStats();
+            }
+
+            // Remove interim results
+            const interimElements = transcriptionContainer.querySelectorAll('.transcript-item.interim');
+            interimElements.forEach(el => el.remove());
+
+            // Add new transcript
+            if (transcript.trim()) {
+                addTranscriptToUI(transcript, is_final, confidence, language, detection_method);
+
+                if (is_final) {
+                    finalTranscripts.push({ text: transcript, language });
+                }
+            }
+        }
+
+        // Update language statistics display
+        function updateLanguageStats() {
+            languageStatsDiv.style.display = 'flex';
+            statEnglish.textContent = languageStats['en-US'] || 0;
+            statTamil.textContent = languageStats['ta-IN'] || 0;
+            statSinhala.textContent = languageStats['si-LK'] || 0;
+        }
+
+        // Add transcript to UI
+        function addTranscriptToUI(text, isFinal, confidence, language, detectionMethod) {
+            const emptyState = transcriptionContainer.querySelector('.empty-state');
+            if (emptyState) {
+                emptyState.remove();
+            }
+
+            const item = document.createElement('div');
+            item.className = `transcript-item ${!isFinal ? 'interim' : ''}`;
+            item.setAttribute('data-language', language);
+
+            const textDiv = document.createElement('div');
+            textDiv.className = 'transcript-text';
+            textDiv.textContent = text;
+
+            const metaDiv = document.createElement('div');
+            metaDiv.className = 'transcript-meta';
+
+            // Language indicator
+            const langSpan = document.createElement('span');
+            langSpan.innerHTML = `<strong>${languageNames[language] || language}</strong>`;
+            metaDiv.appendChild(langSpan);
+
+            // Detection method (for debugging)
+            if (detectionMethod) {
+                const methodSpan = document.createElement('span');
+                methodSpan.textContent = `(${detectionMethod})`;
+                methodSpan.style.fontSize = '0.75em';
+                methodSpan.style.opacity = '0.7';
+                metaDiv.appendChild(methodSpan);
+            }
+
+            // Confidence for final results
+            if (isFinal && confidence !== undefined && confidence > 0) {
+                const confidencePercent = Math.round(confidence * 100);
+                const confSpan = document.createElement('span');
+                confSpan.className = 'confidence';
+                confSpan.innerHTML = `
+                    Confidence: 
+                    <div class="confidence-bar">
+                        <div class="confidence-fill" style="width: ${confidencePercent}%"></div>
+                    </div>
+                    ${confidencePercent}%
+                `;
+                metaDiv.appendChild(confSpan);
+            }
+
+            // Timestamp
+            const timeSpan = document.createElement('span');
+            timeSpan.textContent = new Date().toLocaleTimeString();
+            metaDiv.appendChild(timeSpan);
+
+            item.appendChild(textDiv);
+            if (metaDiv.children.length > 0) {
+                item.appendChild(metaDiv);
+            }
+
+            transcriptionContainer.appendChild(item);
+            transcriptionContainer.scrollTop = transcriptionContainer.scrollHeight;
+        }
+
+        // Start recording
+        async function startRecording() {
+            try {
+                console.log('🎤 Starting recording...');
+                
+                const stream = await navigator.mediaDevices.getUserMedia({
+                    audio: {
+                        channelCount: 1,
+                        sampleRate: 16000,
+                        echoCancellation: true,
+                        noiseSuppression: true,
+                    }
+                });
+
+                console.log('✅ Microphone access granted');
+
+                if (!websocket || websocket.readyState !== WebSocket.OPEN) {
+                    await connectWebSocket();
+                    await new Promise(resolve => setTimeout(resolve, 300));
+                }
+
+                audioContext = new AudioContext({ sampleRate: 16000 });
+                const source = audioContext.createMediaStreamSource(stream);
+                const processor = audioContext.createScriptProcessor(4096, 1, 1);
+
+                source.connect(processor);
+                processor.connect(audioContext.destination);
+
+                processor.onaudioprocess = (e) => {
+                    if (!isRecording) return;
+
+                    const inputData = e.inputBuffer.getChannelData(0);
+                    const int16Data = new Int16Array(inputData.length);
+                    
+                    for (let i = 0; i < inputData.length; i++) {
+                        const s = Math.max(-1, Math.min(1, inputData[i]));
+                        int16Data[i] = s < 0 ? s * 0x8000 : s * 0x7FFF;
+                    }
+
+                    if (websocket && websocket.readyState === WebSocket.OPEN) {
+                        websocket.send(int16Data.buffer);
+                    }
+                };
+
+                mediaRecorder = { stream, processor, source };
+
+                isRecording = true;
+                recordingIndicator.classList.add('active');
+                startBtn.disabled = true;
+                stopBtn.disabled = false;
+
+                console.log('✅ Recording started - Auto-detecting languages');
+
+            } catch (error) {
+                console.error('❌ Error starting recording:', error);
+                if (error.name === 'NotAllowedError') {
+                    showError('Microphone access denied. Please allow access.');
+                } else {
+                    showError(`Failed to start: ${error.message}`);
+                }
+            }
+        }
+
+        // Stop recording
+        function stopRecording() {
+            console.log('⏹️ Stopping recording...');
+            isRecording = false;
+
+            if (mediaRecorder) {
+                if (mediaRecorder.processor) mediaRecorder.processor.disconnect();
+                if (mediaRecorder.source) mediaRecorder.source.disconnect();
+                if (mediaRecorder.stream) {
+                    mediaRecorder.stream.getTracks().forEach(track => track.stop());
+                }
+                mediaRecorder = null;
+            }
+
+            if (audioContext) {
+                audioContext.close();
+                audioContext = null;
+            }
+
+            if (websocket && websocket.readyState === WebSocket.OPEN) {
+                websocket.send(JSON.stringify({ type: 'stop' }));
+            }
+
+            recordingIndicator.classList.remove('active');
+            startBtn.disabled = false;
+            stopBtn.disabled = true;
+
+            console.log('✅ Recording stopped');
+        }
+
+        // Clear transcripts
+        function clearTranscripts() {
+            finalTranscripts = [];
+            languageStats = { 'en-US': 0, 'ta-IN': 0, 'si-LK': 0 };
+            updateLanguageStats();
+            languageStatsDiv.style.display = 'none';
+            
+            transcriptionContainer.innerHTML = `
+                <div class="empty-state">
+                    <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z" />
+                    </svg>
+                    <p>Click "Start Recording" and speak in any language<br><small>English • Tamil • Sinhala</small></p>
+                </div>
+            `;
+            
+            languageBadge.innerHTML = `<span>🌐</span><span>Auto-Detect Mode</span>`;
+        }
+
+        // Update connection status
+        function updateStatus(status, text) {
+            statusDot.className = `status-dot ${status === 'connected' ? 'connected' : ''}`;
+            statusText.textContent = text;
+        }
+
+        // Show error message
+        function showError(message) {
+            errorMessage.textContent = message;
+            errorMessage.classList.add('show');
+            setTimeout(() => hideError(), 5000);
+        }
+
+        // Hide error message
+        function hideError() {
+            errorMessage.classList.remove('show');
+        }
+
+        // Event listeners
+        startBtn.addEventListener('click', startRecording);
+        stopBtn.addEventListener('click', stopRecording);
+        clearBtn.addEventListener('click', clearTranscripts);
+
+        // Cleanup on page unload
+        window.addEventListener('beforeunload', () => {
+            if (isRecording) stopRecording();
+            if (websocket) websocket.close();
+        });
+
+        // Initial connection
+        console.log('🚀 Multi-Language Speech-to-Text initialized');
+        console.log('📢 Supported: English, Tamil (தமிழ்), Sinhala (සිංහල)');
+    </script>
+</body>
+</html>
